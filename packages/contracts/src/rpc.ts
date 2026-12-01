@@ -314,6 +314,11 @@ import {
   ProjectListEntriesResult,
   ProjectListIgnoredFilesInput,
   ProjectListIgnoredFilesResult,
+  ProjectReadArchitectureError,
+  ProjectReadArchitectureFileDiffInput,
+  ProjectReadArchitectureFileDiffResult,
+  ProjectReadArchitectureInput,
+  ProjectReadArchitectureResult,
   ProjectReadFileError,
   ProjectReadFileInput,
   ProjectReadFileResult,
@@ -506,6 +511,8 @@ import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
+  projectsReadArchitecture: "projects.readArchitecture",
+  projectsReadArchitectureFileDiff: "projects.readArchitectureFileDiff",
   projectsReadFile: "projects.readFile",
   projectsSearchContents: "projects.searchContents",
   projectsSearchEntries: "projects.searchEntries",
@@ -1747,6 +1754,21 @@ const WsProjectsListIgnoredFilesRpc = Rpc.make(WS_METHODS.projectsListIgnoredFil
   error: Schema.Union([ProjectListEntriesError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectsReadArchitectureRpc = Rpc.make(WS_METHODS.projectsReadArchitecture, {
+  payload: ProjectReadArchitectureInput,
+  success: ProjectReadArchitectureResult,
+  error: Schema.Union([ProjectReadArchitectureError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectsReadArchitectureFileDiffRpc = Rpc.make(
+  WS_METHODS.projectsReadArchitectureFileDiff,
+  {
+    payload: ProjectReadArchitectureFileDiffInput,
+    success: ProjectReadArchitectureFileDiffResult,
+    error: Schema.Union([ProjectReadArchitectureError, EnvironmentAuthorizationError]),
+  },
+);
+
 const WsProjectsReadFileRpc = Rpc.make(WS_METHODS.projectsReadFile, {
   payload: ProjectReadFileInput,
   success: ProjectReadFileResult,
@@ -2747,6 +2769,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeProjectClonesRpc,
   WsProjectsListEntriesRpc,
   WsProjectsListIgnoredFilesRpc,
+  WsProjectsReadArchitectureRpc,
+  WsProjectsReadArchitectureFileDiffRpc,
   WsProjectsReadFileRpc,
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,

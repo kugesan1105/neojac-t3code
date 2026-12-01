@@ -170,6 +170,16 @@ export function createProjectEnvironmentAtoms<R, E>(
       tag: WS_METHODS.projectsListIgnoredFiles,
       staleTimeMs: 15_000,
     }),
+    readArchitecture: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:read-architecture",
+      tag: WS_METHODS.projectsReadArchitecture,
+      staleTimeMs: 5_000,
+    }),
+    readArchitectureFileDiff: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:read-architecture-file-diff",
+      tag: WS_METHODS.projectsReadArchitectureFileDiff,
+      staleTimeMs: 5_000,
+    }),
     readFile,
     optimisticFile: (target: OptimisticProjectFileTarget) =>
       optimisticFileFamily(optimisticProjectFileKey(target)),

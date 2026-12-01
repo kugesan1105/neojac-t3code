@@ -366,6 +366,101 @@ export const ProjectListIgnoredFilesResult = Schema.Struct({
 });
 export type ProjectListIgnoredFilesResult = typeof ProjectListIgnoredFilesResult.Type;
 
+// A neojac project's architecture in the shape a reviewer reads it: the groups `archwire.jac`
+// declares, the parts in each with what changed in them, and which part uses what from which.
+export const ProjectArchitectureChange = Schema.Literals(["none", "changed", "added", "removed"]);
+export type ProjectArchitectureChange = typeof ProjectArchitectureChange.Type;
+
+export const ProjectArchitecturePart = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  /** Relative to the project; empty for a part that has no file in it. */
+  file: Schema.String,
+  change: ProjectArchitectureChange,
+  linesAdded: NonNegativeInt,
+  linesRemoved: NonNegativeInt,
+});
+export type ProjectArchitecturePart = typeof ProjectArchitecturePart.Type;
+
+export const ProjectArchitectureGroup = Schema.Struct({
+  name: Schema.String,
+  /** A package ecosystem the project brings in, not a group of its own parts. */
+  outside: Schema.Boolean,
+  parts: Schema.Array(ProjectArchitecturePart),
+});
+export type ProjectArchitectureGroup = typeof ProjectArchitectureGroup.Type;
+
+/** The part `to` uses `names` that the part `from` provides. */
+export const ProjectArchitectureLink = Schema.Struct({
+  from: Schema.String,
+  to: Schema.String,
+  names: Schema.Array(Schema.String),
+});
+export type ProjectArchitectureLink = typeof ProjectArchitectureLink.Type;
+
+export const ProjectArchitecture = Schema.Struct({
+  title: Schema.String,
+  /** The git revision changes are counted from; null when there is nothing to compare with. */
+  comparedWith: Schema.NullOr(Schema.String),
+  groups: Schema.Array(ProjectArchitectureGroup),
+  links: Schema.Array(ProjectArchitectureLink),
+});
+export type ProjectArchitecture = typeof ProjectArchitecture.Type;
+
+export const ProjectReadArchitectureInput = Schema.Struct({
+  cwd: TrimmedNonEmptyString,
+});
+export type ProjectReadArchitectureInput = typeof ProjectReadArchitectureInput.Type;
+
+// Each state is something the panel says in its own words, so none of them is an error.
+export const ProjectReadArchitectureResult = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("ready"), architecture: ProjectArchitecture }),
+  Schema.Struct({ state: Schema.Literal("no_archwire") }),
+  Schema.Struct({ state: Schema.Literal("neojac_not_found") }),
+  /** neojac refuses to describe a project whose wiring has errors; `diagnostics` is what it printed. */
+  Schema.Struct({ state: Schema.Literal("wiring_errors"), diagnostics: Schema.String }),
+]);
+export type ProjectReadArchitectureResult = typeof ProjectReadArchitectureResult.Type;
+
+export const ProjectReadArchitectureFileDiffInput = Schema.Struct({
+  cwd: TrimmedNonEmptyString,
+  /** Relative to `cwd`. */
+  file: TrimmedNonEmptyString,
+  /** The architecture's `comparedWith`, so the diff counts from where its change marks do. */
+  comparedWith: TrimmedNonEmptyString,
+});
+export type ProjectReadArchitectureFileDiffInput = typeof ProjectReadArchitectureFileDiffInput.Type;
+
+export const ProjectReadArchitectureFileDiffResult = Schema.Struct({
+  /** A unified diff of the one file; empty when it has not changed. */
+  patch: Schema.String,
+  truncated: Schema.Boolean,
+});
+export type ProjectReadArchitectureFileDiffResult =
+  typeof ProjectReadArchitectureFileDiffResult.Type;
+
+export const ProjectReadArchitectureFailure = Schema.Literals([
+  "workspace_unreadable",
+  "file_outside_project",
+  "git_failed",
+  "neojac_failed_to_start",
+  "neojac_timed_out",
+  "neojac_output_invalid",
+]);
+export type ProjectReadArchitectureFailure = typeof ProjectReadArchitectureFailure.Type;
+
+export class ProjectReadArchitectureError extends Schema.TaggedError<ProjectReadArchitectureError>()(
+  "ProjectReadArchitectureError",
+  {
+    failure: ProjectReadArchitectureFailure,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    return `Could not read the project's architecture (${this.failure}).`;
+  }
+}
+
 export const ProjectEntriesFailure = Schema.Literals([
   "workspace_root_not_found",
   "workspace_root_create_failed",

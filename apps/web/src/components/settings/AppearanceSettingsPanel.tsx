@@ -412,6 +412,34 @@ export function AppearanceSettingsPanel() {
             />
           }
         />
+        <SettingsRow
+          {...searchableSetting("architecture-view")}
+          description={gt(
+            "For neojac projects, adds an Architecture tab that shows which files changed, which files depend on them, and how the project is organized.",
+          )}
+          resetAction={
+            settings.architectureViewEnabled !==
+            DEFAULT_UNIFIED_SETTINGS.architectureViewEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt("Reset architecture view to default")}
+                onClick={() =>
+                  updateSettings({
+                    architectureViewEnabled: DEFAULT_UNIFIED_SETTINGS.architectureViewEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.architectureViewEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ architectureViewEnabled: Boolean(checked) })
+              }
+              aria-label={gt("Architecture view")}
+            />
+          }
+        />
         <AdvancedSettings
           targetIds={[
             searchableSetting("panel-animations").id,

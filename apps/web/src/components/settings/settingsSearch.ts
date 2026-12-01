@@ -424,6 +424,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("latex tex katex equations formulas markdown")],
   },
   {
+    id: "architecture-view",
+    title: msg("Architecture view"),
+    to: "/settings/appearance",
+    searchTerms: [msg("neojac archwire layers modules structure review changes")],
+  },
+  {
     id: "panel-animations",
     title: msg("Panel animations"),
     to: "/settings/appearance",

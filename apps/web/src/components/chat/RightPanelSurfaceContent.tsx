@@ -27,6 +27,7 @@ import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic"
 import { PullRequestDetailPanel } from "../pullRequest/PullRequestDetailPanel";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
+import { ArchitecturePanel } from "../architecture/ArchitecturePanel";
 import { ThreadPullRequestsPanel } from "../pullRequest/ThreadPullRequestsPanel";
 
 const PreviewPanel = lazy(() =>
@@ -232,6 +233,20 @@ export function RightPanelSurfaceContent(props: {
       );
     case "pull-requests":
       return <ThreadPullRequestsPanel threadRef={threadRef} />;
+    case "architecture":
+      if (!props.files.workspaceRoot) return null;
+      return (
+        <ArchitecturePanel
+          key={`${props.environmentId}:${props.files.workspaceRoot}`}
+          environmentId={props.environmentId}
+          cwd={props.files.workspaceRoot}
+          workspaceMutationId={props.workspaceMutationId}
+          threadRef={threadRef}
+          onOpenFile={(relativePath) =>
+            useRightPanelStore.getState().openFile(threadRef, relativePath)
+          }
+        />
+      );
     case "thread":
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (

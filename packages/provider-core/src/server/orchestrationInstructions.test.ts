@@ -5,6 +5,7 @@ import {
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   T3_CODE_NEOJAC_INSTRUCTIONS,
   T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH,
+  neojacInstructions,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
   t3AcpPromptWithInstructions,
   t3OrchestrationPrompt,
@@ -129,12 +130,24 @@ describe("neojac project instructions", () => {
     );
   });
 
+  it("tell an agent outside a neojac project only that neojac is installed and how to look it up", () => {
+    const installed = neojacInstructions("installed");
+    assert.include(installed, "`docs`");
+    assert.include(installed, "`neojac create`");
+    assert.notInclude(installed, "`check`");
+    assert.include(
+      neojacInstructions("installed", true),
+      "Load it with ToolSearch `select:mcp__neojac__docs`.",
+    );
+    assert.equal(neojacInstructions(undefined), "");
+  });
+
   it("reach an ACP agent once its session holds neojac's tools, and again when that changes", () => {
-    const state = (hasNeojacTools: boolean) => ({
+    const state = (inProject: boolean) => ({
       interactionMode: "default" as const,
       hasT3Mcp: true,
       hasDeviceTools: false,
-      hasNeojacTools,
+      neojac: inProject ? ("project" as const) : undefined,
     });
     const prompt = (hasNeojacTools: boolean, previous?: boolean) =>
       t3AcpPromptWithInstructions({

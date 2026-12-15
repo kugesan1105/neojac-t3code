@@ -51,15 +51,31 @@ it.layer(NodeServices.layer)("withNeojacTools", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("leaves any other folder alone", () =>
+  it.effect("gives any other folder the same server, marked as neojac being only installed", () =>
     Effect.gen(function* () {
       const { project, env } = yield* setup(false);
-      const before = agentTools([userServer], []);
-      const tools = yield* withNeojacTools(before, project).pipe(
+      const tools = yield* withNeojacTools(agentTools([userServer], []), project).pipe(
         Effect.provideService(HostProcess.Environment, env),
         Effect.provideService(HostProcess.Platform, "linux"),
       );
-      assert.strictEqual(tools, before);
+      assert.deepStrictEqual(
+        tools.servers.map((server) => server.name),
+        ["acme", "neojac"],
+      );
+      assert.strictEqual(tools.neojac, "installed");
+      const asProject = yield* setup(true);
+      const projectTools = yield* withNeojacTools(
+        agentTools([userServer], []),
+        asProject.project,
+      ).pipe(
+        Effect.provideService(HostProcess.Environment, asProject.env),
+        Effect.provideService(HostProcess.Platform, "linux"),
+      );
+      // Creating a project in the folder changes what the agent is told, so the session must see it.
+      assert.notStrictEqual(
+        tools.fingerprint.replace(project, ""),
+        projectTools.fingerprint.replace(asProject.project, ""),
+      );
     }).pipe(Effect.scoped),
   );
 

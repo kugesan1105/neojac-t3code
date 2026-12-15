@@ -237,7 +237,7 @@ import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapsh
 import {
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   NEOJAC_MCP_SERVER_NAME,
-  T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH,
+  neojacInstructions,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
@@ -2628,6 +2628,8 @@ export function makeClaudeQueryOptions(input: {
   readonly agentFeedback?: AgentFeedbackMode;
   /** The thread's T3 MCP session holds the `device` capability. */
   readonly deviceToolsAvailable?: boolean;
+  /** Set when the session was given neojac's server; see `McpProviderSessionTools.neojac`. */
+  readonly neojac?: "project" | "installed" | undefined;
   readonly tools?: ClaudeAgentSdkQueryTools;
   readonly allowedTools?: ReadonlyArray<string>;
   readonly disallowedTools?: ReadonlyArray<string>;
@@ -2798,9 +2800,9 @@ export function makeClaudeQueryOptions(input: {
               (deviceInstructions
                 ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
                 : "")) +
-          (input.mcpServers?.[NEOJAC_MCP_SERVER_NAME] === undefined
+          (input.mcpServers?.[NEOJAC_MCP_SERVER_NAME] === undefined || input.neojac === undefined
             ? ""
-            : `\n${T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`),
+            : `\n${neojacInstructions(input.neojac, true)}\n`),
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
@@ -14561,6 +14563,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               ? {}
               : { mcpServers: mcpOverrides.mcpServers }),
             deviceToolsAvailable: mcpSession?.capabilities?.has("device") === true,
+            neojac: mcpSession?.tools?.neojac,
             permissionMode: queryPolicy.permissionMode,
             ...(queryPolicy.allowDangerouslySkipPermissions === undefined
               ? {}

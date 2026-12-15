@@ -66,19 +66,35 @@ export const NEOJAC_MCP_SERVER_NAME = "neojac";
 
 const NEOJAC_TOOLS = ["architecture", "find", "changes", "check", "symbols", "docs"];
 
-const neojacInstructions = (loadTools: string) => `## neojac project
+const neojacProjectInstructions = (loadTools: string) => `## neojac project
 
 This folder is a neojac project: Jac code laid out in layers that \`archwire.jac\` declares, built and checked by the \`neojac\` toolchain. Jac and neojac are newer than your training, so do not rely on memory or the web for them. The \`neojac\` MCP tools answer about this project: \`docs\` (the language and toolchain documentation), \`architecture\`, \`find\`, \`changes\`, \`check\` and \`symbols\`.${loadTools}
 1. Before writing or explaining Jac or neojac, look it up with \`docs\`.
 2. Before adding or moving code, read \`architecture\` or \`find\` to see which layer and module it belongs in, and keep to the wiring \`archwire.jac\` allows.
 3. Before you finish a change, run \`check\` and fix what it reports.`;
 
-export const T3_CODE_NEOJAC_INSTRUCTIONS = neojacInstructions("");
+const neojacInstalledInstructions = (loadTools: string) => `## neojac
+
+neojac, the toolchain for the Jac programming language, is installed on this machine. Jac and neojac are newer than your training, so when the user asks about either or wants something built with them, look it up with the \`neojac\` MCP tool \`docs\` instead of memory or the web.${loadTools} A new Jac project starts with \`neojac create\`; \`neojac skills starting-a-project\` gives the steps.`;
+
+const NEOJAC_LOAD_TOOLS = ` Load them with ToolSearch \`select:${NEOJAC_TOOLS.map((tool) => `mcp__${NEOJAC_MCP_SERVER_NAME}__${tool}`).join(",")}\`.`;
+const NEOJAC_LOAD_DOCS = ` Load it with ToolSearch \`select:mcp__${NEOJAC_MCP_SERVER_NAME}__docs\`.`;
+
+/** What an agent is told about neojac: more in a neojac project than where it is only installed. */
+export function neojacInstructions(
+  neojac: "project" | "installed" | undefined,
+  toolSearch = false,
+): string {
+  if (neojac === "project") return neojacProjectInstructions(toolSearch ? NEOJAC_LOAD_TOOLS : "");
+  if (neojac === "installed")
+    return neojacInstalledInstructions(toolSearch ? NEOJAC_LOAD_DOCS : "");
+  return "";
+}
+
+export const T3_CODE_NEOJAC_INSTRUCTIONS = neojacInstructions("project");
 
 /** Claude Code defers MCP tools behind ToolSearch, so Claude's copy says how to load them. */
-export const T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH = neojacInstructions(
-  ` Load them with ToolSearch \`select:${NEOJAC_TOOLS.map((tool) => `mcp__${NEOJAC_MCP_SERVER_NAME}__${tool}`).join(",")}\`.`,
-);
+export const T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH = neojacInstructions("project", true);
 
 const T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS =
   "Deferred T3 tools: only core orchestration tools, `tool_search`, and `tool_call` are declared directly. For any T3 tool not declared directly (including `delegate_task` if omitted, or optional tools like `preview_*`, `device_*`, `html_preview`, `html_render`, `t3_thread_*`, `t3_project_*`, `t3_worktree_*`, pull requests, `schedule_task`, `request_secret`, etc.), call `tool_search` to get its schema and `tool_call({ name, arguments })` to run it.";
@@ -99,7 +115,7 @@ export interface T3AcpInstructionState {
   readonly interactionMode: ProviderInteractionMode;
   readonly hasT3Mcp: boolean;
   readonly hasDeviceTools: boolean;
-  readonly hasNeojacTools?: boolean;
+  readonly neojac?: "project" | "installed" | undefined;
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
@@ -115,7 +131,7 @@ export function t3AcpPromptWithInstructions(input: {
     input.previousState?.interactionMode === input.state.interactionMode &&
     input.previousState.hasT3Mcp === input.state.hasT3Mcp &&
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
-    input.previousState.hasNeojacTools === input.state.hasNeojacTools &&
+    input.previousState.neojac === input.state.neojac &&
     input.previousState.toolExposure === input.state.toolExposure
   ) {
     return input.prompt;
@@ -135,7 +151,7 @@ export function t3AcpPromptWithInstructions(input: {
           T3_CODE_ACP_MCP_FALLBACK_INSTRUCTIONS,
         ]
       : []),
-    ...(input.state.hasNeojacTools === true ? [T3_CODE_NEOJAC_INSTRUCTIONS] : []),
+    ...(input.state.neojac === undefined ? [] : [neojacInstructions(input.state.neojac)]),
   ];
   return `<t3_code_instructions>\n${instructions.join("\n\n")}\n</t3_code_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
 }

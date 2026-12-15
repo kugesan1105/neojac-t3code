@@ -1038,7 +1038,7 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
     readonly mcp: boolean;
     readonly deviceToolsAvailable: boolean;
     readonly agentFeedback?: "off" | "on-request" | "auto";
-    readonly neojac?: boolean;
+    readonly neojac?: "project" | "installed";
   }) =>
     ClaudeAdapterV2.makeClaudeQueryOptions({
       modelSelection: {
@@ -1048,19 +1048,20 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
       nativeThreadId: "native-thread-claude-devices",
       resume: false,
       cwd: "/workspace",
-      ...(input.mcp || input.neojac === true
+      ...(input.mcp || input.neojac !== undefined
         ? {
             mcpServers: {
               ...(input.mcp
                 ? { "t3-code": { type: "http" as const, url: "http://127.0.0.1/mcp" } }
                 : {}),
-              ...(input.neojac === true
+              ...(input.neojac !== undefined
                 ? { neojac: { type: "stdio" as const, command: "neojac", args: ["mcp"] } }
                 : {}),
             },
           }
         : {}),
       deviceToolsAvailable: input.deviceToolsAvailable,
+      ...(input.neojac === undefined ? {} : { neojac: input.neojac }),
       agentFeedback: input.agentFeedback ?? "off",
       environment: {},
     });
@@ -1075,14 +1076,17 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
 
   it("tells a session in a neojac project to use neojac's tools, and no other session", () => {
     assert.include(
-      append({ mcp: true, deviceToolsAvailable: false, neojac: true }),
+      append({ mcp: true, deviceToolsAvailable: false, neojac: "project" }),
       T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH,
     );
     assert.include(
-      append({ mcp: false, deviceToolsAvailable: false, neojac: true }),
+      append({ mcp: false, deviceToolsAvailable: false, neojac: "project" }),
       T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH,
     );
-    assert.notInclude(append({ mcp: true, deviceToolsAvailable: false }), "## neojac project");
+    assert.notInclude(append({ mcp: true, deviceToolsAvailable: false }), "## neojac");
+    const installed = append({ mcp: true, deviceToolsAvailable: false, neojac: "installed" });
+    assert.include(installed, "## neojac\n");
+    assert.notInclude(installed, "## neojac project");
   });
 
   it("leaves the device block out without device access or without T3 tools", () => {

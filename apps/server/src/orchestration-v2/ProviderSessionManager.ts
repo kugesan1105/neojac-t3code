@@ -622,6 +622,7 @@ export const layerWithOptions = (
                   browser: false,
                   device: false,
                   tools: agentTools([], [...lastKnown, ...threadOff]),
+                  withheld: true,
                 };
               }),
             ),
@@ -733,7 +734,11 @@ export const layerWithOptions = (
                 // Live providers build MCP clients once; reuse credentials across workspace handoffs.
                 const access = yield* agentAccessSettings(threadId);
                 const { browser: browserToolsAvailable, device: deviceToolsAvailable } = access;
-                const tools = yield* addNeojacTools(access.tools, yield* threadCwd(threadId));
+                // Servers withheld for unreadable settings stay withheld, neojac's included.
+                const tools =
+                  "withheld" in access
+                    ? access.tools
+                    : yield* addNeojacTools(access.tools, yield* threadCwd(threadId));
                 const capabilities = new Set<
                   import("../mcp/McpInvocationContext.ts").McpCapability
                 >(["orchestration", "worktree", "pull-requests", "issues"]);

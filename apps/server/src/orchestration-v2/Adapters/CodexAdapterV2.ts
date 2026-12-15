@@ -146,7 +146,7 @@ import {
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import { resolveCodexLaunchArgs } from "../../provider/codexLaunchArgs.ts";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import { T3_CODE_NEOJAC_INSTRUCTIONS } from "@t3tools/provider-core/server/orchestrationInstructions";
+import { neojacInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
@@ -955,7 +955,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
     readonly agentFeedback?: AgentFeedbackMode;
     readonly browserToolsAvailable?: boolean;
     readonly deviceToolsAvailable?: boolean;
-    readonly neojacToolsAvailable?: boolean;
+    readonly neojac?: "project" | "installed" | undefined;
     readonly subscriptionSharing?: boolean;
     readonly appContext?: ProviderAdapter.ProviderAdapterV2TurnInput["appContext"];
     /** Set only for a model that offers Cyber Access; custom models never do. */
@@ -1028,9 +1028,14 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
         : { t3_code_workspace: { kind: "application" as const, value: workspaceInstructions } };
     // Its own entry too: neojac's server is the project's, and comes without T3 Code's tools.
     const neojacContext =
-      input.neojacToolsAvailable === true
-        ? { t3_code_neojac: { kind: "application" as const, value: T3_CODE_NEOJAC_INSTRUCTIONS } }
-        : undefined;
+      input.neojac === undefined
+        ? undefined
+        : {
+            t3_code_neojac: {
+              kind: "application" as const,
+              value: neojacInstructions(input.neojac),
+            },
+          };
     const additionalContext =
       t3Context === undefined &&
       workspaceContext === undefined &&
@@ -8409,7 +8414,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               agentFeedback: turnInput.agentFeedback ?? "off",
               browserToolsAvailable: mcpSession?.browserToolsAvailable ?? true,
               deviceToolsAvailable: mcpSession?.capabilities?.has("device") ?? false,
-              neojacToolsAvailable: McpProviderSession.hasNeojacTools(mcpSession?.tools),
+              neojac: mcpSession?.tools?.neojac,
               subscriptionSharing: adapterOptions.resolveRuntime !== undefined,
               ...(turnInput.appContext === undefined ? {} : { appContext: turnInput.appContext }),
               ...(configuredReasoningSummary === undefined ? {} : { configuredReasoningSummary }),

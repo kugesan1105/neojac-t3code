@@ -49,7 +49,10 @@ describe("toArchitecture", () => {
           {
             ...overview,
             boxes: [
-              box("module:desk", { file: "desk.jac", change: "changed", mark: "~ +12 −3" }),
+              {
+                ...box("module:desk", { file: "desk.jac", change: "changed", mark: "~ +12 −3" }),
+                doc: "Keeps the tickets.",
+              },
               box("module:drafting", {
                 file: "drafting.jac",
                 change: "added",
@@ -67,6 +70,7 @@ describe("toArchitecture", () => {
       {
         id: "module:desk",
         name: "desk",
+        doc: "Keeps the tickets.",
         file: "desk.jac",
         change: "changed",
         linesAdded: 12,
@@ -75,6 +79,7 @@ describe("toArchitecture", () => {
       {
         id: "module:drafting",
         name: "drafting",
+        doc: "",
         file: "drafting.jac",
         change: "added",
         linesAdded: 4,
@@ -96,6 +101,41 @@ describe("toArchitecture", () => {
   it("joins repeated connections between two parts into one list of names", () => {
     expect(toArchitecture(overview, new Map()).links).toEqual([
       { from: "module:desk", to: "module:pages.index", names: ["open_ticket", "close_ticket"] },
+    ]);
+  });
+});
+
+describe("toArchitecture with a newer neojac", () => {
+  it("draws a module outside every layer as a group of its own and skips a removed layer", () => {
+    const architecture = toArchitecture(
+      {
+        title: "helpdesk",
+        boxes: [
+          { ...box("module:model", { file: "model.jac" }), doc: "The shapes of a ticket." },
+          { ...box("layer:shared", { outside: true, change: "removed" }), kind: "layer" },
+        ],
+        arrows: [],
+      },
+      new Map(),
+    );
+
+    expect(architecture.groups).toEqual([
+      {
+        name: "model",
+        doc: "The shapes of a ticket.",
+        outside: false,
+        parts: [
+          {
+            id: "module:model",
+            name: "model",
+            doc: "The shapes of a ticket.",
+            file: "model.jac",
+            change: "none",
+            linesAdded: 0,
+            linesRemoved: 0,
+          },
+        ],
+      },
     ]);
   });
 });

@@ -374,6 +374,8 @@ export type ProjectArchitectureChange = typeof ProjectArchitectureChange.Type;
 export const ProjectArchitecturePart = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
+  /** What the part says it is for, in its own first sentence; empty when it says nothing. */
+  doc: Schema.String,
   /** Relative to the project; empty for a part that has no file in it. */
   file: Schema.String,
   change: ProjectArchitectureChange,
@@ -384,6 +386,8 @@ export type ProjectArchitecturePart = typeof ProjectArchitecturePart.Type;
 
 export const ProjectArchitectureGroup = Schema.Struct({
   name: Schema.String,
+  /** What the group says it owns; empty when it says nothing. */
+  doc: Schema.String,
   /** A package ecosystem the project brings in, not a group of its own parts. */
   outside: Schema.Boolean,
   parts: Schema.Array(ProjectArchitecturePart),

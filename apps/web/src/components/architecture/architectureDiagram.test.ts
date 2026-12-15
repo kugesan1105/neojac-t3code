@@ -1,7 +1,7 @@
 import type { ProjectArchitecturePart } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { DIAGRAM_WIDTH, layoutArchitectureDiagram } from "./architectureDiagram";
+import { DIAGRAM_WIDTH, layoutArchitectureDiagram, wrapWords } from "./architectureDiagram";
 import { buildArchitectureReview } from "./architectureModel";
 
 const part = (
@@ -10,6 +10,7 @@ const part = (
 ): ProjectArchitecturePart => ({
   id: `module:${name}`,
   name,
+  doc: "",
   file: `${name}.jac`,
   change: "none",
   linesAdded: 0,
@@ -21,14 +22,15 @@ const review = buildArchitectureReview({
   title: "helpdesk",
   comparedWith: "main",
   groups: [
-    { name: "shared", outside: false, parts: [part("model")] },
-    { name: "ui", outside: false, parts: [part("drafting")] },
+    { name: "shared", doc: "", outside: false, parts: [part("model")] },
+    { name: "ui", doc: "", outside: false, parts: [part("drafting")] },
     {
       name: "service",
+      doc: "",
       outside: false,
       parts: [part("desk", { change: "changed", linesAdded: 2 })],
     },
-    { name: "pages", outside: false, parts: [part("index"), part("staff")] },
+    { name: "pages", doc: "", outside: false, parts: [part("index"), part("staff")] },
   ],
   links: [
     { from: "module:model", to: "module:desk", names: [] },
@@ -71,5 +73,16 @@ describe("layoutArchitectureDiagram", () => {
       "ui>pages",
       "service>pages",
     ]);
+  });
+});
+
+describe("wrapWords", () => {
+  it("breaks at spaces and cuts a long description off after four lines", () => {
+    expect(wrapWords("Keeps the tickets and sends replies", 18)).toEqual([
+      "Keeps the tickets",
+      "and sends replies",
+    ]);
+    expect(wrapWords("one two three four five six", 5)).toEqual(["one", "two", "three", "four…"]);
+    expect(wrapWords("", 20)).toEqual([]);
   });
 });

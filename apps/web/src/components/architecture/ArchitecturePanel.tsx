@@ -108,35 +108,54 @@ function ReviewBody(props: {
     props.turn === null;
   return (
     <div ref={container} className="flex min-h-0 flex-1 flex-col">
-      <div
-        ref={canvas}
-        className="scrollbar-gutter-both flex min-h-0 flex-1 cursor-grab flex-col gap-3 overflow-auto p-4 active:cursor-grabbing"
-        onPointerDown={(event) => {
-          // A press on a file is a click on it; a press on the empty canvas starts a drag.
-          if (event.target instanceof Element && event.target.closest("[role=button],button")) {
-            return;
-          }
-          drag.current = {
-            x: event.clientX,
-            y: event.clientY,
-            left: event.currentTarget.scrollLeft,
-            top: event.currentTarget.scrollTop,
-          };
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerMove={(event) => {
-          if (drag.current === null || !event.currentTarget.hasPointerCapture(event.pointerId)) {
-            return;
-          }
-          event.currentTarget.scrollLeft = drag.current.left - (event.clientX - drag.current.x);
-          event.currentTarget.scrollTop = drag.current.top - (event.clientY - drag.current.y);
-        }}
-        onPointerUp={() => {
-          drag.current = null;
-        }}
-      >
-        <div className="sticky top-0 left-0 z-10 -mx-4 -mt-4 flex items-center gap-1 bg-background px-4 py-2">
-          <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={canvas}
+          className="scrollbar-gutter-both flex min-h-0 flex-1 cursor-grab flex-col gap-4 overflow-auto p-5 pb-16 active:cursor-grabbing"
+          // The dotted paper is what tells a diagram you can move apart from a page you read.
+          style={{
+            backgroundImage: "radial-gradient(var(--border) 1px, transparent 1px)",
+            backgroundSize: "18px 18px",
+          }}
+          onPointerDown={(event) => {
+            // A press on a file is a click on it; a press on the empty canvas starts a drag.
+            if (event.target instanceof Element && event.target.closest("[role=button],button")) {
+              return;
+            }
+            drag.current = {
+              x: event.clientX,
+              y: event.clientY,
+              left: event.currentTarget.scrollLeft,
+              top: event.currentTarget.scrollTop,
+            };
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            if (drag.current === null || !event.currentTarget.hasPointerCapture(event.pointerId)) {
+              return;
+            }
+            event.currentTarget.scrollLeft = drag.current.left - (event.clientX - drag.current.x);
+            event.currentTarget.scrollTop = drag.current.top - (event.clientY - drag.current.y);
+          }}
+          onPointerUp={() => {
+            drag.current = null;
+          }}
+        >
+          <div className="mx-auto mt-8 shrink-0" style={{ width: `${props.zoom * 100}%` }}>
+            <ArchitectureDiagram
+              review={review}
+              layout={layoutArchitectureDiagram(review)}
+              selectedId={selectedId}
+              freshIds={seen.fresh}
+              onSelect={(part) => {
+                setSelectedId(part.id === selectedId ? null : part.id);
+                setWholeFile(false);
+              }}
+            />
+          </div>
+        </div>
+        <div className="pointer-events-none absolute top-3 left-3 flex max-w-2/3 flex-col items-start gap-1.5">
+          <p className="rounded-full border border-border bg-popover/90 px-3 py-1 text-xs text-foreground shadow-sm backdrop-blur">
             {props.turn !== null
               ? gt(
                   "{count, plural, =0 {Turn {turn} changed nothing in the diagram.} one {Turn {turn} changed {count} file.} other {Turn {turn} changed {count} files.}}",
@@ -149,9 +168,17 @@ function ReviewBody(props: {
                   : gt(
                       "{count, plural, one {{count} file changed since {revision}.} other {{count} files changed since {revision}.}}",
                       { count: review.changed.length, revision: review.comparedWith },
-                    )}{" "}
-            {gt("Click a file to read it here.")}
+                    )}
           </p>
+          {props.outsideDiagram.length === 0 ? null : (
+            <p className="rounded-lg border border-border bg-popover/90 px-3 py-1 text-2xs leading-relaxed text-muted-foreground shadow-sm backdrop-blur">
+              {gt("Also changed, outside the diagram: {files}", {
+                files: props.outsideDiagram.join(", "),
+              })}
+            </p>
+          )}
+        </div>
+        <div className="absolute right-3 bottom-3 flex items-center gap-0.5 rounded-full border border-border bg-popover/90 p-0.5 shadow-md backdrop-blur">
           <Button
             size="icon-xs"
             variant="ghost"
@@ -179,35 +206,6 @@ function ReviewBody(props: {
             <PlusIcon />
           </Button>
         </div>
-        <div className="mx-auto shrink-0" style={{ width: `${props.zoom * 100}%` }}>
-          <ArchitectureDiagram
-            review={review}
-            layout={layoutArchitectureDiagram(review)}
-            selectedId={selectedId}
-            freshIds={seen.fresh}
-            onSelect={(part) => {
-              setSelectedId(part.id === selectedId ? null : part.id);
-              setWholeFile(false);
-            }}
-          />
-        </div>
-        <p className="sticky left-0 text-xs leading-relaxed text-muted-foreground">
-          {gt("An arrow points from a group to the group that uses it.")}{" "}
-          {review.changed.length === 0
-            ? null
-            : props.turn === null
-              ? gt(
-                  "Green files have changed, and a green outline is what the agent changed just now.",
-                )
-              : gt("Green files are the ones this turn changed.")}
-        </p>
-        {props.outsideDiagram.length === 0 ? null : (
-          <p className="sticky left-0 text-xs leading-relaxed text-muted-foreground">
-            {gt("Also changed, but not part of any group: {files}", {
-              files: props.outsideDiagram.join(", "),
-            })}
-          </p>
-        )}
       </div>
       {selected === null ? null : (
         <>

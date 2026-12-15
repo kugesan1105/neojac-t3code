@@ -13,6 +13,8 @@ export interface ChangedPart {
 
 export interface ReviewGroup {
   readonly name: string;
+  /** What the group says it owns; empty when it says nothing. */
+  readonly doc: string;
   /** Names of the project's other groups this one uses. */
   readonly uses: ReadonlyArray<string>;
   readonly parts: ReadonlyArray<ProjectArchitecturePart>;
@@ -67,7 +69,7 @@ export function buildArchitectureReview(architecture: ProjectArchitecture): Arch
       const provider = ownGroupByPartId.get(link.from);
       if (ids.has(link.to) && provider !== undefined && provider !== group.name) uses.add(provider);
     }
-    return { name: group.name, uses: [...uses], parts: group.parts };
+    return { name: group.name, doc: group.doc, uses: [...uses], parts: group.parts };
   });
 
   const changed = ownGroups.flatMap((group) =>

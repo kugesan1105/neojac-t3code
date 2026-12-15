@@ -42,7 +42,10 @@ const NeojacPicture = Schema.Struct({
   boxes: Schema.Array(
     Schema.Struct({
       id: Schema.String,
+      // Older neojac has no kind for a box that is not a layer, and no docstrings at all.
+      kind: Schema.optional(Schema.String),
       name: Schema.String,
+      doc: Schema.optional(Schema.String),
       members: Schema.Array(Schema.String),
       outside: Schema.Boolean,
       file: Schema.optional(Schema.String),
@@ -84,6 +87,7 @@ const linesOf = (mark: string | undefined) => {
 const untouchedPart = (id: string, name: string): ProjectArchitecturePart => ({
   id,
   name,
+  doc: "",
   file: "",
   change: "none",
   linesAdded: 0,
@@ -98,33 +102,44 @@ export function toArchitecture(
   overview: NeojacPicture,
   groupPictures: ReadonlyMap<string, NeojacPicture>,
 ): ProjectArchitectureResult {
-  const groups = overview.boxes.map((box: NeojacBox) => {
+  const partOf = (box: NeojacBox): ProjectArchitecturePart => ({
+    id: box.id,
+    name: box.name,
+    doc: box.doc ?? "",
+    file: box.file ?? "",
+    change: changeOf(box.change),
+    ...linesOf(box.mark),
+  });
+  const groups = overview.boxes.flatMap((box: NeojacBox) => {
     if (box.outside) {
-      const ecosystem = box.id.startsWith(ECOSYSTEM_PREFIX)
-        ? box.id.slice(ECOSYSTEM_PREFIX.length)
-        : box.name;
+      // neojac also lists a layer the change removed; it is no package, and it holds nothing.
+      if (!box.id.startsWith(ECOSYSTEM_PREFIX)) return [];
+      const ecosystem = box.id.slice(ECOSYSTEM_PREFIX.length);
       return {
         name: box.name,
+        doc: "",
         outside: true,
         parts: box.members.map((member) => untouchedPart(`package:${ecosystem}:${member}`, member)),
       };
     }
-    const described = groupPictures
-      .get(box.id)
-      ?.boxes.filter((part) => !part.outside && part.id.startsWith(MODULE_PREFIX));
+    // A module that stands outside every layer is a box of its own, holding only itself.
+    if (box.id.startsWith(MODULE_PREFIX)) {
+      return { name: box.name, doc: box.doc ?? "", outside: false, parts: [partOf(box)] };
+    }
+    const inside = groupPictures.get(box.id)?.boxes.filter((part) => !part.outside);
     return {
       name: box.name,
+      doc: box.doc ?? "",
       outside: false,
       parts:
-        described === undefined
+        inside === undefined
           ? box.members.map((member) => untouchedPart(`${MODULE_PREFIX}${member}`, member))
-          : described.map((part) => ({
-              id: part.id,
-              name: part.name,
-              file: part.file ?? "",
-              change: changeOf(part.change),
-              ...linesOf(part.mark),
-            })),
+          : inside.flatMap((part) =>
+              part.id.startsWith(MODULE_PREFIX)
+                ? [partOf(part)]
+                : // A layer inside the layer: its modules are still the group's, drawn flat.
+                  part.members.map((member) => untouchedPart(`${MODULE_PREFIX}${member}`, member)),
+            ),
     };
   });
 
@@ -249,7 +264,9 @@ const make = Effect.gen(function* () {
           diagnostics = overview.diagnostics;
           continue;
         }
-        const ownGroups = overview.picture.boxes.filter((box) => !box.outside);
+        const ownGroups = overview.picture.boxes.filter(
+          (box) => !box.outside && !box.id.startsWith(MODULE_PREFIX),
+        );
         const groupPictures = yield* Effect.forEach(
           ownGroups,
           (group) =>

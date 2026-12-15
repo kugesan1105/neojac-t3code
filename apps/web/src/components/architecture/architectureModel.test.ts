@@ -9,6 +9,7 @@ const part = (
 ): ProjectArchitecturePart => ({
   id: `module:${name}`,
   name,
+  doc: "",
   file: `${name}.jac`,
   change: "none",
   linesAdded: 0,
@@ -20,19 +21,22 @@ const architecture: ProjectArchitecture = {
   title: "helpdesk",
   comparedWith: "main",
   groups: [
-    { name: "pages", outside: false, parts: [part("index"), part("staff")] },
+    { name: "pages", doc: "", outside: false, parts: [part("index"), part("staff")] },
     {
       name: "service",
+      doc: "",
       outside: false,
       parts: [part("desk", { change: "changed", linesAdded: 12, linesRemoved: 3 })],
     },
     {
       name: "shared",
+      doc: "",
       outside: false,
       parts: [part("model", { change: "added", linesAdded: 5 })],
     },
     {
       name: "npm",
+      doc: "",
       outside: true,
       parts: [{ ...part("@jac/runtime"), id: "package:npm:@jac/runtime" }],
     },
@@ -78,8 +82,8 @@ describe("buildArchitectureReview", () => {
       title: "loop",
       comparedWith: null,
       groups: [
-        { name: "a", outside: false, parts: [part("a")] },
-        { name: "b", outside: false, parts: [part("b")] },
+        { name: "a", doc: "", outside: false, parts: [part("a")] },
+        { name: "b", doc: "", outside: false, parts: [part("b")] },
       ],
       links: [
         { from: "module:a", to: "module:b", names: [] },

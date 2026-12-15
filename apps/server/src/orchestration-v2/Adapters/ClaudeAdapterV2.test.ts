@@ -90,7 +90,10 @@ import { attachmentRelativePath } from "../../attachmentStore.ts";
 import { WorkflowAgentTranscriptReadObserver } from "../workflowAgentTranscript.ts";
 import * as ServerConfig from "../../config.ts";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import { T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH } from "@t3tools/provider-core/server/orchestrationInstructions";
+import {
+  T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
+  T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH,
+} from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { PreviewControlsToolkit } from "../../mcp/toolkits/previewControls/tools.ts";
 import { HtmlToolkit } from "../../mcp/toolkits/html/tools.ts";
@@ -1035,6 +1038,7 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
     readonly mcp: boolean;
     readonly deviceToolsAvailable: boolean;
     readonly agentFeedback?: "off" | "on-request" | "auto";
+    readonly neojac?: boolean;
   }) =>
     ClaudeAdapterV2.makeClaudeQueryOptions({
       modelSelection: {
@@ -1044,8 +1048,17 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
       nativeThreadId: "native-thread-claude-devices",
       resume: false,
       cwd: "/workspace",
-      ...(input.mcp
-        ? { mcpServers: { "t3-code": { type: "http" as const, url: "http://127.0.0.1/mcp" } } }
+      ...(input.mcp || input.neojac === true
+        ? {
+            mcpServers: {
+              ...(input.mcp
+                ? { "t3-code": { type: "http" as const, url: "http://127.0.0.1/mcp" } }
+                : {}),
+              ...(input.neojac === true
+                ? { neojac: { type: "stdio" as const, command: "neojac", args: ["mcp"] } }
+                : {}),
+            },
+          }
         : {}),
       deviceToolsAvailable: input.deviceToolsAvailable,
       agentFeedback: input.agentFeedback ?? "off",
@@ -1058,6 +1071,18 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
     const text = append({ mcp: true, deviceToolsAvailable: true });
     assert.include(text, T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH);
     assert.include(text, "Use `delegate_task`");
+  });
+
+  it("tells a session in a neojac project to use neojac's tools, and no other session", () => {
+    assert.include(
+      append({ mcp: true, deviceToolsAvailable: false, neojac: true }),
+      T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH,
+    );
+    assert.include(
+      append({ mcp: false, deviceToolsAvailable: false, neojac: true }),
+      T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH,
+    );
+    assert.notInclude(append({ mcp: true, deviceToolsAvailable: false }), "## neojac project");
   });
 
   it("leaves the device block out without device access or without T3 tools", () => {

@@ -3,6 +3,8 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
+  T3_CODE_NEOJAC_INSTRUCTIONS,
+  T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
   t3AcpPromptWithInstructions,
   t3OrchestrationPrompt,
@@ -112,5 +114,37 @@ describe("T3 device instructions", () => {
     assert.include(withProxy, "including `delegate_task`");
     assert.include(withProxy, "tool_call({ name, arguments })");
     assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
+  });
+});
+
+describe("neojac project instructions", () => {
+  it("name neojac's tools, and give Claude the line that loads them", () => {
+    for (const tool of ["`docs`", "`architecture`", "`find`", "`check`"]) {
+      assert.include(T3_CODE_NEOJAC_INSTRUCTIONS, tool);
+    }
+    assert.notInclude(T3_CODE_NEOJAC_INSTRUCTIONS, "ToolSearch");
+    assert.include(
+      T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH,
+      "`select:mcp__neojac__architecture,mcp__neojac__find,mcp__neojac__changes,mcp__neojac__check,mcp__neojac__symbols,mcp__neojac__docs`",
+    );
+  });
+
+  it("reach an ACP agent once its session holds neojac's tools, and again when that changes", () => {
+    const state = (hasNeojacTools: boolean) => ({
+      interactionMode: "default" as const,
+      hasT3Mcp: true,
+      hasDeviceTools: false,
+      hasNeojacTools,
+    });
+    const prompt = (hasNeojacTools: boolean, previous?: boolean) =>
+      t3AcpPromptWithInstructions({
+        prompt: "Add a priority to tickets.",
+        state: state(hasNeojacTools),
+        ...(previous === undefined ? {} : { previousState: state(previous) }),
+      });
+    assert.include(prompt(true), T3_CODE_NEOJAC_INSTRUCTIONS);
+    assert.notInclude(prompt(false), "## neojac project");
+    assert.equal(prompt(true, true), "Add a priority to tickets.");
+    assert.include(prompt(true, false), T3_CODE_NEOJAC_INSTRUCTIONS);
   });
 });

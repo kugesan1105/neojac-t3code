@@ -33,6 +33,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FiberSet from "effect/FiberSet";
+import * as Path from "effect/Path";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -61,6 +62,7 @@ import {
   EMPTY_MCP_PROVIDER_SESSION_TOOLS,
   type McpProviderSessionTools,
 } from "@t3tools/provider-core/server/mcpSession";
+import { withNeojacTools } from "../mcp/neojacTools.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { agentTools, resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import {
@@ -626,6 +628,26 @@ export const layerWithOptions = (
           );
         },
       );
+      /** The folder a thread's agent works in: its worktree, or else its project's folder. */
+      const threadCwd = Effect.fn("ProviderSessionManagerV2.threadCwd")(
+        function* (threadId: ThreadId) {
+          const thread = yield* projectionStore.getThread(threadId);
+          if (thread.worktreePath !== null) return thread.worktreePath;
+          if (Option.isNone(projectService)) return undefined;
+          const project = yield* projectService.value.getById(thread.projectId);
+          return Option.getOrUndefined(project)?.workspaceRoot;
+        },
+        Effect.orElseSucceed((): string | undefined => undefined),
+      );
+      const pathService = yield* Effect.serviceOption(Path.Path);
+      /** Adds neojac's server for a thread in a neojac project; without a Path service it cannot look. */
+      const addNeojacTools = (tools: McpProviderSessionTools, cwd: string | undefined) =>
+        Option.isNone(pathService)
+          ? Effect.succeed(tools)
+          : withNeojacTools(tools, cwd).pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, pathService.value),
+            );
       const readLinkedEnvironments = Effect.gen(function* () {
         if (options.configureMcp === false || Option.isNone(serverSettings)) return undefined;
         return yield* serverSettings.value.getSettings.pipe(
@@ -709,11 +731,9 @@ export const layerWithOptions = (
               threadId,
               Effect.gen(function* () {
                 // Live providers build MCP clients once; reuse credentials across workspace handoffs.
-                const {
-                  browser: browserToolsAvailable,
-                  device: deviceToolsAvailable,
-                  tools,
-                } = yield* agentAccessSettings(threadId);
+                const access = yield* agentAccessSettings(threadId);
+                const { browser: browserToolsAvailable, device: deviceToolsAvailable } = access;
+                const tools = yield* addNeojacTools(access.tools, yield* threadCwd(threadId));
                 const capabilities = new Set<
                   import("../mcp/McpInvocationContext.ts").McpCapability
                 >(["orchestration", "worktree", "pull-requests", "issues"]);

@@ -61,6 +61,25 @@ export const T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH = deviceToolInstr
   ` Load them with ToolSearch \`select:${T3_CODE_DEVICE_TOOLS.map((tool) => `mcp__t3-code__${tool}`).join(",")}\`.`,
 );
 
+/** The MCP server a thread gets when its folder is a neojac project (it holds an `archwire.jac`). */
+export const NEOJAC_MCP_SERVER_NAME = "neojac";
+
+const NEOJAC_TOOLS = ["architecture", "find", "changes", "check", "symbols", "docs"];
+
+const neojacInstructions = (loadTools: string) => `## neojac project
+
+This folder is a neojac project: Jac code laid out in layers that \`archwire.jac\` declares, built and checked by the \`neojac\` toolchain. Jac and neojac are newer than your training, so do not rely on memory or the web for them. The \`neojac\` MCP tools answer about this project: \`docs\` (the language and toolchain documentation), \`architecture\`, \`find\`, \`changes\`, \`check\` and \`symbols\`.${loadTools}
+1. Before writing or explaining Jac or neojac, look it up with \`docs\`.
+2. Before adding or moving code, read \`architecture\` or \`find\` to see which layer and module it belongs in, and keep to the wiring \`archwire.jac\` allows.
+3. Before you finish a change, run \`check\` and fix what it reports.`;
+
+export const T3_CODE_NEOJAC_INSTRUCTIONS = neojacInstructions("");
+
+/** Claude Code defers MCP tools behind ToolSearch, so Claude's copy says how to load them. */
+export const T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH = neojacInstructions(
+  ` Load them with ToolSearch \`select:${NEOJAC_TOOLS.map((tool) => `mcp__${NEOJAC_MCP_SERVER_NAME}__${tool}`).join(",")}\`.`,
+);
+
 const T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS =
   "Deferred T3 tools: only core orchestration tools, `tool_search`, and `tool_call` are declared directly. For any T3 tool not declared directly (including `delegate_task` if omitted, or optional tools like `preview_*`, `device_*`, `html_preview`, `html_render`, `t3_thread_*`, `t3_project_*`, `t3_worktree_*`, pull requests, `schedule_task`, `request_secret`, etc.), call `tool_search` to get its schema and `tool_call({ name, arguments })` to run it.";
 
@@ -80,6 +99,7 @@ export interface T3AcpInstructionState {
   readonly interactionMode: ProviderInteractionMode;
   readonly hasT3Mcp: boolean;
   readonly hasDeviceTools: boolean;
+  readonly hasNeojacTools?: boolean;
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
@@ -95,6 +115,7 @@ export function t3AcpPromptWithInstructions(input: {
     input.previousState?.interactionMode === input.state.interactionMode &&
     input.previousState.hasT3Mcp === input.state.hasT3Mcp &&
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
+    input.previousState.hasNeojacTools === input.state.hasNeojacTools &&
     input.previousState.toolExposure === input.state.toolExposure
   ) {
     return input.prompt;
@@ -114,6 +135,7 @@ export function t3AcpPromptWithInstructions(input: {
           T3_CODE_ACP_MCP_FALLBACK_INSTRUCTIONS,
         ]
       : []),
+    ...(input.state.hasNeojacTools === true ? [T3_CODE_NEOJAC_INSTRUCTIONS] : []),
   ];
   return `<t3_code_instructions>\n${instructions.join("\n\n")}\n</t3_code_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
 }

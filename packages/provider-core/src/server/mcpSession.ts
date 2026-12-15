@@ -40,6 +40,10 @@ export interface McpProviderSessionTools {
   readonly fingerprint: string;
 }
 
+/** True when the thread was given neojac's MCP server, because its folder is a neojac project. */
+export const hasNeojacTools = (tools: McpProviderSessionTools | undefined) =>
+  tools?.servers.some((server) => server.name === "neojac") === true;
+
 export const EMPTY_MCP_PROVIDER_SESSION_TOOLS: McpProviderSessionTools = {
   servers: [],
   disabledSkills: [],

@@ -236,6 +236,8 @@ import {
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
 import {
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
+  NEOJAC_MCP_SERVER_NAME,
+  T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
@@ -2795,7 +2797,10 @@ export function makeClaudeQueryOptions(input: {
               CLAUDE_SEND_TO_USER_INSTRUCTIONS +
               (deviceInstructions
                 ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
-                : "")),
+                : "")) +
+          (input.mcpServers?.[NEOJAC_MCP_SERVER_NAME] === undefined
+            ? ""
+            : `\n${T3_CODE_NEOJAC_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`),
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },

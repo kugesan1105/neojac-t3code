@@ -87,6 +87,7 @@ import {
   UserPlusIcon,
   WorkflowIcon,
   NetworkIcon,
+  AppWindowIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -1641,6 +1642,16 @@ function OpenCommandPaletteDialog(props: {
       icon: <NetworkIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         useRightPanelStore.getState().open(threadRef, "architecture");
+      },
+    });
+    actionItems.push({
+      kind: "action",
+      value: "action:open-app",
+      searchTerms: ["app", "run", "neojac", "api", "openapi", "calls", "endpoints"],
+      title: gt("Show app"),
+      icon: <AppWindowIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useRightPanelStore.getState().open(threadRef, "app");
       },
     });
   }

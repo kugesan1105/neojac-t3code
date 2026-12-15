@@ -27,6 +27,7 @@ import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic"
 import { PullRequestDetailPanel } from "../pullRequest/PullRequestDetailPanel";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
+import { AppPanel } from "../app/AppPanel";
 import { ArchitecturePanel } from "../architecture/ArchitecturePanel";
 import { ThreadPullRequestsPanel } from "../pullRequest/ThreadPullRequestsPanel";
 
@@ -245,6 +246,17 @@ export function RightPanelSurfaceContent(props: {
           onOpenFile={(relativePath) =>
             useRightPanelStore.getState().openFile(threadRef, relativePath)
           }
+        />
+      );
+    case "app":
+      if (!props.files.workspaceRoot) return null;
+      return (
+        <AppPanel
+          key={`${props.environmentId}:${props.files.workspaceRoot}`}
+          environmentId={props.environmentId}
+          cwd={props.files.workspaceRoot}
+          workspaceMutationId={props.workspaceMutationId}
+          threadRef={threadRef}
         />
       );
     case "thread":

@@ -189,6 +189,9 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.projectsListIgnoredFiles]: AuthFilesystemReadScope,
   [WS_METHODS.projectsReadArchitecture]: AuthFilesystemReadScope,
   [WS_METHODS.projectsReadArchitectureFileDiff]: AuthFilesystemReadScope,
+  [WS_METHODS.projectsReadApps]: AuthFilesystemReadScope,
+  // A call runs code in the app the user started, as running it from a terminal would.
+  [WS_METHODS.projectsCallApp]: AuthTerminalOperateScope,
   [WS_METHODS.projectsReadFile]: AuthFilesystemReadScope,
   [WS_METHODS.projectsSearchContents]: AuthFilesystemReadScope,
   [WS_METHODS.projectsSearchEntries]: AuthFilesystemReadScope,

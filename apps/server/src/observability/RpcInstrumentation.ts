@@ -200,6 +200,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.projectsListIgnoredFiles]: "workspace",
   [WS_METHODS.projectsReadArchitecture]: "workspace",
   [WS_METHODS.projectsReadArchitectureFileDiff]: "workspace",
+  [WS_METHODS.projectsReadApps]: "workspace",
+  [WS_METHODS.projectsCallApp]: "workspace",
   [WS_METHODS.projectsReadFile]: "workspace",
   [WS_METHODS.projectsSearchContents]: "workspace",
   [WS_METHODS.projectsSearchEntries]: "workspace",

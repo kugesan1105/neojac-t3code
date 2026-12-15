@@ -443,6 +443,103 @@ export const ProjectReadArchitectureFileDiffResult = Schema.Struct({
 export type ProjectReadArchitectureFileDiffResult =
   typeof ProjectReadArchitectureFileDiffResult.Type;
 
+// A neojac project's apps, as its archwire.jac declares them, with what a build says each one serves.
+export const ProjectAppValue = Schema.Struct({
+  type: Schema.String,
+  /** A JSON Schema of the value as it is sent; its shape is neojac's. */
+  schema: Schema.Unknown,
+});
+export type ProjectAppValue = typeof ProjectAppValue.Type;
+
+/** One function or walker of an app that a caller may call, as the build's calls.json says. */
+export const ProjectAppCall = Schema.Struct({
+  space: Schema.String,
+  module: Schema.String,
+  name: Schema.String,
+  kind: Schema.String,
+  /** `pub` for anyone, `prot` for a signed-in caller, empty for the project's own programs. */
+  access: Schema.String,
+  /** `http` for an endpoint at `path`; `wasm` for a function a page runs in itself. */
+  by: Schema.String,
+  path: Schema.String,
+  stream: Schema.Boolean,
+  takes: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      type: Schema.String,
+      required: Schema.Boolean,
+      schema: Schema.Unknown,
+    }),
+  ),
+  gives: Schema.optionalKey(ProjectAppValue),
+  file: Schema.String,
+  line: Schema.Number,
+});
+export type ProjectAppCall = typeof ProjectAppCall.Type;
+
+export const ProjectApp = Schema.Struct({
+  name: Schema.String,
+  /** The spaces the app runs or serves, by name. */
+  spaces: Schema.Array(Schema.String),
+  /** What a build listed; null until the app has been built once. */
+  calls: Schema.NullOr(Schema.Array(ProjectAppCall)),
+  /** The build's OpenAPI 3.1 document, as it wrote it; null until the app has been built once. */
+  openApi: Schema.NullOr(Schema.String),
+});
+export type ProjectApp = typeof ProjectApp.Type;
+
+export const ProjectReadAppsInput = Schema.Struct({
+  cwd: TrimmedNonEmptyString,
+});
+export type ProjectReadAppsInput = typeof ProjectReadAppsInput.Type;
+
+export const ProjectReadAppsResult = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("ready"), apps: Schema.Array(ProjectApp) }),
+  Schema.Struct({ state: Schema.Literal("no_archwire") }),
+  Schema.Struct({ state: Schema.Literal("neojac_not_found") }),
+  Schema.Struct({ state: Schema.Literal("wiring_errors"), diagnostics: Schema.String }),
+]);
+export type ProjectReadAppsResult = typeof ProjectReadAppsResult.Type;
+
+export const ProjectCallAppInput = Schema.Struct({
+  /** Where the running app listens, as it printed it: a loopback address on this machine. */
+  baseUrl: TrimmedNonEmptyString,
+  path: TrimmedNonEmptyString,
+  /** The call's arguments as a JSON object, as typed. */
+  body: Schema.String,
+  /** A signed-in session's token, for a call that needs one. */
+  token: Schema.optionalKey(Schema.String),
+});
+export type ProjectCallAppInput = typeof ProjectCallAppInput.Type;
+
+export const ProjectCallAppResult = Schema.Struct({
+  status: Schema.Number,
+  durationMs: Schema.Number,
+  body: Schema.String,
+  truncated: Schema.Boolean,
+});
+export type ProjectCallAppResult = typeof ProjectCallAppResult.Type;
+
+export const ProjectCallAppFailure = Schema.Literals([
+  "not_loopback",
+  "own_port",
+  "request_failed",
+  "timed_out",
+]);
+export type ProjectCallAppFailure = typeof ProjectCallAppFailure.Type;
+
+export class ProjectCallAppError extends Schema.TaggedError<ProjectCallAppError>()(
+  "ProjectCallAppError",
+  {
+    failure: ProjectCallAppFailure,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    return `Could not call the app (${this.failure}).`;
+  }
+}
+
 export const ProjectReadArchitectureFailure = Schema.Literals([
   "workspace_unreadable",
   "file_outside_project",

@@ -57,6 +57,7 @@ import {
   Globe2,
   MessagesSquare,
   NetworkIcon,
+  AppWindowIcon,
   Plus,
   TerminalSquare,
   Volume2Icon,
@@ -181,6 +182,8 @@ export interface RightPanelTabsProps {
   onAddSideChat?: (() => void) | undefined;
   /** Absent while the architecture view is switched off in settings. */
   onAddArchitecture?: (() => void) | undefined;
+  /** Absent while the architecture view is switched off in settings. */
+  onAddApp?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -367,6 +370,8 @@ function RightPanelEmptyState(props: {
   onAddSideChat?: (() => void) | undefined;
   /** Absent while the architecture view is switched off in settings. */
   onAddArchitecture?: (() => void) | undefined;
+  /** Absent while the architecture view is switched off in settings. */
+  onAddApp?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -449,6 +454,19 @@ function RightPanelEmptyState(props: {
             available: props.filesAvailable,
             disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
             onClick: props.onAddArchitecture,
+          },
+        ]
+      : []),
+    ...(props.onAddApp
+      ? [
+          {
+            label: msg("App"),
+            description: msg("Run a neojac app and try its calls."),
+            icon: AppWindowIcon,
+            shortcut: "R",
+            available: props.filesAvailable,
+            disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
+            onClick: props.onAddApp,
           },
         ]
       : []),
@@ -657,6 +675,8 @@ function surfaceTitle(
       return resolve(msg("Linked items"));
     case "architecture":
       return resolve(msg("Architecture"));
+    case "app":
+      return resolve(msg("App"));
     case "issue":
       // A git host numbers its issues; a tracker with keys of its own, such as Linear, names them.
       return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
@@ -762,6 +782,8 @@ function SurfaceIcon({
       return <PullRequestGlyph.link className="size-3 shrink-0" />;
     case "architecture":
       return <NetworkIcon className="size-3 shrink-0" />;
+    case "app":
+      return <AppWindowIcon className="size-3 shrink-0" />;
     case "issue":
       return <IssueSurfaceIcon surface={surface} environmentId={environmentId} />;
     case "thread":
@@ -1378,6 +1400,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
+    ...(props.onAddApp
+      ? [
+          {
+            label: msg("App"),
+            icon: AppWindowIcon,
+            shortcut: "R",
+            available: props.filesAvailable,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.files),
+            onClick: props.onAddApp,
+          },
+        ]
+      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -1895,6 +1929,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddDevice={props.onAddDevice}
             onAddSideChat={props.onAddSideChat}
             onAddArchitecture={props.onAddArchitecture}
+            onAddApp={props.onAddApp}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}

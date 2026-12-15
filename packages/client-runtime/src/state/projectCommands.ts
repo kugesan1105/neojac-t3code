@@ -180,6 +180,11 @@ export function createProjectEnvironmentAtoms<R, E>(
       tag: WS_METHODS.projectsReadArchitectureFileDiff,
       staleTimeMs: 5_000,
     }),
+    readApps: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:read-apps",
+      tag: WS_METHODS.projectsReadApps,
+      staleTimeMs: 5_000,
+    }),
     readFile,
     optimisticFile: (target: OptimisticProjectFileTarget) =>
       optimisticFileFamily(optimisticProjectFileKey(target)),
@@ -228,6 +233,10 @@ export function createProjectEnvironmentAtoms<R, E>(
         ),
       scheduler: projectScheduler,
       concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
+    }),
+    callApp: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:projects:call-app",
+      tag: WS_METHODS.projectsCallApp,
     }),
     createNew: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:create-new",

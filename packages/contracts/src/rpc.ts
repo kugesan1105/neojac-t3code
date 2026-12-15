@@ -314,6 +314,11 @@ import {
   ProjectListEntriesResult,
   ProjectListIgnoredFilesInput,
   ProjectListIgnoredFilesResult,
+  ProjectCallAppError,
+  ProjectCallAppInput,
+  ProjectCallAppResult,
+  ProjectReadAppsInput,
+  ProjectReadAppsResult,
   ProjectReadArchitectureError,
   ProjectReadArchitectureFileDiffInput,
   ProjectReadArchitectureFileDiffResult,
@@ -513,6 +518,8 @@ export const WS_METHODS = {
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
   projectsReadArchitecture: "projects.readArchitecture",
   projectsReadArchitectureFileDiff: "projects.readArchitectureFileDiff",
+  projectsReadApps: "projects.readApps",
+  projectsCallApp: "projects.callApp",
   projectsReadFile: "projects.readFile",
   projectsSearchContents: "projects.searchContents",
   projectsSearchEntries: "projects.searchEntries",
@@ -1769,6 +1776,18 @@ const WsProjectsReadArchitectureFileDiffRpc = Rpc.make(
   },
 );
 
+const WsProjectsReadAppsRpc = Rpc.make(WS_METHODS.projectsReadApps, {
+  payload: ProjectReadAppsInput,
+  success: ProjectReadAppsResult,
+  error: Schema.Union([ProjectReadArchitectureError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectsCallAppRpc = Rpc.make(WS_METHODS.projectsCallApp, {
+  payload: ProjectCallAppInput,
+  success: ProjectCallAppResult,
+  error: Schema.Union([ProjectCallAppError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsReadFileRpc = Rpc.make(WS_METHODS.projectsReadFile, {
   payload: ProjectReadFileInput,
   success: ProjectReadFileResult,
@@ -2771,6 +2790,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsListIgnoredFilesRpc,
   WsProjectsReadArchitectureRpc,
   WsProjectsReadArchitectureFileDiffRpc,
+  WsProjectsReadAppsRpc,
+  WsProjectsCallAppRpc,
   WsProjectsReadFileRpc,
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,

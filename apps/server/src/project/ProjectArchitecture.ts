@@ -1,3 +1,4 @@
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -6,8 +7,16 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import {
+  type ProjectApp,
+  type ProjectAppCall,
+  ProjectCallAppError,
+  type ProjectCallAppInput,
+  type ProjectCallAppResult,
+  type ProjectReadAppsInput,
+  type ProjectReadAppsResult,
   type ProjectArchitecture as ProjectArchitectureResult,
   type ProjectArchitectureChange,
   type ProjectArchitecturePart,
@@ -17,7 +26,10 @@ import {
   type ProjectReadArchitectureInput,
   type ProjectReadArchitectureResult,
 } from "@t3tools/contracts";
+import { isLoopbackHost } from "@t3tools/shared/preview";
 import { resolveCommandPath } from "@t3tools/shared/shell";
+
+import { ServerConfig } from "../config.ts";
 
 import * as ProcessRunner from "../processRunner.ts";
 import * as KnownWorkspaces from "../workspace/KnownWorkspaces.ts";
@@ -69,6 +81,100 @@ type NeojacPicture = typeof NeojacPicture.Type;
 type NeojacBox = NeojacPicture["boxes"][number];
 
 const decodePicture = Schema.decodeUnknownOption(Schema.fromJsonString(NeojacPicture));
+
+const NeojacSpaces = Schema.Struct({
+  boxes: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      kind: Schema.optional(Schema.String),
+      members: Schema.Array(Schema.String),
+    }),
+  ),
+});
+const decodeSpaces = Schema.decodeUnknownOption(Schema.fromJsonString(NeojacSpaces));
+
+const NeojacCalls = Schema.Struct({
+  calls: Schema.Array(
+    Schema.Struct({
+      space: Schema.String,
+      module: Schema.String,
+      name: Schema.String,
+      kind: Schema.optional(Schema.String),
+      access: Schema.optional(Schema.String),
+      by: Schema.optional(Schema.String),
+      path: Schema.optional(Schema.String),
+      stream: Schema.optional(Schema.Boolean),
+      takes: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            name: Schema.String,
+            type: Schema.optional(Schema.String),
+            required: Schema.optional(Schema.Boolean),
+            schema: Schema.optional(Schema.Unknown),
+          }),
+        ),
+      ),
+      gives: Schema.optional(
+        Schema.Struct({
+          type: Schema.optional(Schema.String),
+          schema: Schema.optional(Schema.Unknown),
+        }),
+      ),
+      file: Schema.optional(Schema.String),
+      line: Schema.optional(Schema.Number),
+    }),
+  ),
+});
+const decodeCalls = Schema.decodeUnknownOption(Schema.fromJsonString(NeojacCalls));
+
+const APP_PREFIX = "app:";
+// A build's files describe every call of an app; a few MiB is far more than any real one.
+const BUILD_FILE_MAX_BYTES = 4 * 1024 * 1024;
+// A response is shown for reading, not saved; this keeps a large one from flooding the socket.
+const CALL_RESPONSE_MAX_BYTES = 256 * 1024;
+const CALL_TIMEOUT = Duration.seconds(30);
+
+export const callsOf = (json: string): ReadonlyArray<ProjectAppCall> | null => {
+  const decoded = decodeCalls(json);
+  if (Option.isNone(decoded)) return null;
+  return decoded.value.calls.map((call) => ({
+    space: call.space,
+    module: call.module,
+    name: call.name,
+    kind: call.kind ?? "function",
+    access: call.access ?? "",
+    by: call.by ?? "http",
+    path: call.path ?? "",
+    stream: call.stream ?? false,
+    takes: (call.takes ?? []).map((take) => ({
+      name: take.name,
+      type: take.type ?? "",
+      required: take.required ?? false,
+      schema: take.schema ?? {},
+    })),
+    ...(call.gives === undefined
+      ? {}
+      : { gives: { type: call.gives.type ?? "", schema: call.gives.schema ?? {} } }),
+    file: call.file ?? "",
+    line: call.line ?? 0,
+  }));
+};
+
+// Only a running app on this machine may be called, and never this server itself: a call carries
+// whatever the user typed, so it must not reach anything the user could not reach from a terminal.
+export const callTargetOf = (
+  baseUrl: string,
+  path: string,
+  ownPort: number,
+): URL | "not_loopback" | "own_port" => {
+  if (!URL.canParse(baseUrl) || !path.startsWith("/")) return "not_loopback";
+  const base = new URL(baseUrl);
+  if (base.protocol !== "http:" || !isLoopbackHost(base.hostname)) return "not_loopback";
+  const port = Number(base.port || "80");
+  if (port === ownPort) return "own_port";
+  const target = new URL(path, base);
+  return target.origin === base.origin ? target : "not_loopback";
+};
 
 const changeOf = (change: string | undefined): ProjectArchitectureChange => {
   if (change === "added" || change === "changed") return change;
@@ -192,6 +298,14 @@ export class ProjectArchitecture extends Context.Service<
     readonly readFileDiff: (
       input: ProjectReadArchitectureFileDiffInput,
     ) => Effect.Effect<ProjectReadArchitectureFileDiffResult, ProjectReadArchitectureError>;
+    /** The project's apps, with the calls and OpenAPI document their last build wrote. */
+    readonly readApps: (
+      input: ProjectReadAppsInput,
+    ) => Effect.Effect<ProjectReadAppsResult, ProjectReadArchitectureError>;
+    /** Calls one endpoint of an app the user is running on this machine. */
+    readonly callApp: (
+      input: ProjectCallAppInput,
+    ) => Effect.Effect<ProjectCallAppResult, ProjectCallAppError>;
   }
 >()("t3/project/ProjectArchitecture") {}
 
@@ -200,6 +314,8 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const runner = yield* ProcessRunner.ProcessRunner;
   const knownWorkspaces = yield* KnownWorkspaces.KnownWorkspaces;
+  const httpClient = yield* HttpClient.HttpClient;
+  const serverConfig = yield* ServerConfig;
   const context = yield* Effect.context<Effect.Services<ReturnType<typeof resolveCommandPath>>>();
 
   // Both operations run a program in `cwd`, so it has to be a folder this server already works in.
@@ -352,7 +468,113 @@ const make = Effect.gen(function* () {
     return { patch: untracked.stdout, truncated: untracked.stdoutTruncated };
   });
 
-  return ProjectArchitecture.of({ read, readFileDiff });
+  const readApps: ProjectArchitecture["Service"]["readApps"] = Effect.fn(
+    "ProjectArchitecture.readApps",
+  )(function* (input) {
+    yield* assertWorkspace(input.cwd);
+    const unreadable = (cause: unknown) =>
+      new ProjectReadArchitectureError({ failure: "workspace_unreadable", cause });
+    const hasArchwire = yield* fileSystem
+      .exists(path.join(input.cwd, ARCHWIRE_FILE_NAME))
+      .pipe(Effect.mapError(unreadable));
+    if (!hasArchwire) return { state: "no_archwire" } as const;
+
+    const neojacPath = yield* resolveCommandPath("neojac").pipe(Effect.provideContext(context));
+    if (neojacPath === null) return { state: "neojac_not_found" } as const;
+
+    const output = yield* runner
+      .run({
+        command: neojacPath,
+        args: ["arch", "--view", "spaces", "--json"],
+        cwd: input.cwd,
+        timeout: Duration.seconds(20),
+        maxOutputBytes: 4 * 1024 * 1024,
+        timeoutBehavior: "timedOutResult",
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) => new ProjectReadArchitectureError({ failure: "neojac_failed_to_start", cause }),
+        ),
+      );
+    if (output.timedOut) {
+      return yield* new ProjectReadArchitectureError({ failure: "neojac_timed_out" });
+    }
+    if (output.code !== 0) {
+      return {
+        state: "wiring_errors",
+        diagnostics: output.stderr.trim().slice(0, DIAGNOSTICS_MAX_LENGTH),
+      } as const;
+    }
+    const spaces = decodeSpaces(output.stdout);
+    if (Option.isNone(spaces)) {
+      return yield* new ProjectReadArchitectureError({ failure: "neojac_output_invalid" });
+    }
+
+    // A build file that is missing or too large to read just means the app has no build to show.
+    const readBuildFile = (name: string, file: string) => {
+      const filePath = path.join(input.cwd, ".jac", "build", name, file);
+      return fileSystem.stat(filePath).pipe(
+        Effect.flatMap((info) =>
+          Number(info.size) > BUILD_FILE_MAX_BYTES
+            ? Effect.succeed(null)
+            : fileSystem.readFileString(filePath),
+        ),
+        Effect.orElseSucceed(() => null),
+      );
+    };
+    const apps = yield* Effect.forEach(
+      spaces.value.boxes.filter((box) => box.kind === "app" && box.id.startsWith(APP_PREFIX)),
+      Effect.fnUntraced(function* (box) {
+        const name = box.id.slice(APP_PREFIX.length);
+        const calls = yield* readBuildFile(name, "calls.json");
+        const openApi = yield* readBuildFile(name, "openapi.json");
+        return {
+          name,
+          spaces: box.members,
+          calls: calls === null ? null : callsOf(calls),
+          openApi,
+        } satisfies ProjectApp;
+      }),
+      { concurrency: 4 },
+    );
+    return { state: "ready", apps } as const;
+  });
+
+  const callApp: ProjectArchitecture["Service"]["callApp"] = Effect.fn(
+    "ProjectArchitecture.callApp",
+  )(function* (input) {
+    const target = callTargetOf(input.baseUrl, input.path, serverConfig.port);
+    if (typeof target === "string") {
+      return yield* new ProjectCallAppError({ failure: target });
+    }
+    const started = yield* Clock.currentTimeMillis;
+    const request = HttpClientRequest.post(target.toString()).pipe(
+      HttpClientRequest.setHeader("content-type", "application/json"),
+      input.token ? HttpClientRequest.bearerToken(input.token) : (request) => request,
+      HttpClientRequest.bodyText(input.body, "application/json"),
+    );
+    const response = yield* httpClient.execute(request).pipe(
+      Effect.flatMap((response) =>
+        response.text.pipe(Effect.map((body) => ({ status: response.status, body }))),
+      ),
+      Effect.scoped,
+      Effect.timeoutOption(CALL_TIMEOUT),
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+      Effect.mapError((cause) => new ProjectCallAppError({ failure: "request_failed", cause })),
+    );
+    if (Option.isNone(response)) {
+      return yield* new ProjectCallAppError({ failure: "timed_out" });
+    }
+    const { status, body } = response.value;
+    return {
+      status,
+      durationMs: (yield* Clock.currentTimeMillis) - started,
+      body: body.slice(0, CALL_RESPONSE_MAX_BYTES),
+      truncated: body.length > CALL_RESPONSE_MAX_BYTES,
+    };
+  });
+
+  return ProjectArchitecture.of({ read, readFileDiff, readApps, callApp });
 });
 
 export const layer = Layer.effect(ProjectArchitecture, make).pipe(

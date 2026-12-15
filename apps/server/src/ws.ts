@@ -3287,6 +3287,8 @@ export const layerWsRpc = (
         [WS_METHODS.projectsReadArchitecture]: (input) => projectArchitecture.read(input),
         [WS_METHODS.projectsReadArchitectureFileDiff]: (input) =>
           projectArchitecture.readFileDiff(input),
+        [WS_METHODS.projectsReadApps]: (input) => projectArchitecture.readApps(input),
+        [WS_METHODS.projectsCallApp]: (input) => projectArchitecture.callApp(input),
         [WS_METHODS.projectsReadFile]: (input) =>
           workspaceFileSystem.readFile(input).pipe(
             Effect.mapError(

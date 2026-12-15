@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { modulePaths, toArchitecture } from "./ProjectArchitecture.ts";
+import { callTargetOf, callsOf, modulePaths, toArchitecture } from "./ProjectArchitecture.ts";
 
 const box = (
   id: string,
@@ -155,5 +155,73 @@ describe("modulePaths", () => {
 
   it("leaves a file that is not a module alone", () => {
     expect(modulePaths("styles/site.css")).toEqual(["styles/site.css"]);
+  });
+});
+
+describe("callTargetOf", () => {
+  it("calls a path on a running app on this machine", () => {
+    expect(String(callTargetOf("http://127.0.0.1:8000/", "/__jac/call/api/desk/ask", 3773))).toBe(
+      "http://127.0.0.1:8000/__jac/call/api/desk/ask",
+    );
+  });
+
+  it("refuses anything but a loopback http address", () => {
+    expect(callTargetOf("http://example.com:8000/", "/x", 3773)).toBe("not_loopback");
+    expect(callTargetOf("https://127.0.0.1:8000/", "/x", 3773)).toBe("not_loopback");
+    expect(callTargetOf("not a url", "/x", 3773)).toBe("not_loopback");
+  });
+
+  it("keeps a path from leaving the app's address", () => {
+    expect(callTargetOf("http://127.0.0.1:8000/", "//example.com/x", 3773)).toBe("not_loopback");
+    expect(callTargetOf("http://127.0.0.1:8000/", "http://example.com/x", 3773)).toBe(
+      "not_loopback",
+    );
+  });
+
+  it("refuses this server's own port", () => {
+    expect(callTargetOf("http://localhost:3773", "/api/anything", 3773)).toBe("own_port");
+  });
+});
+
+describe("callsOf", () => {
+  it("reads a build's calls and fills what an older build leaves out", () => {
+    const calls = callsOf(
+      JSON.stringify({
+        version: 1,
+        calls: [
+          {
+            space: "api",
+            module: "desk",
+            name: "ask",
+            access: "pub",
+            by: "http",
+            path: "/__jac/call/api/desk/ask",
+            takes: [{ name: "question", type: "str", required: true, schema: { type: "string" } }],
+            gives: { type: "str", schema: { type: "string" } },
+          },
+        ],
+      }),
+    );
+    expect(calls).toEqual([
+      {
+        space: "api",
+        module: "desk",
+        name: "ask",
+        kind: "function",
+        access: "pub",
+        by: "http",
+        path: "/__jac/call/api/desk/ask",
+        stream: false,
+        takes: [{ name: "question", type: "str", required: true, schema: { type: "string" } }],
+        gives: { type: "str", schema: { type: "string" } },
+        file: "",
+        line: 0,
+      },
+    ]);
+  });
+
+  it("gives null for a file that is not a build's calls", () => {
+    expect(callsOf("{}")).toBeNull();
+    expect(callsOf("not json")).toBeNull();
   });
 });

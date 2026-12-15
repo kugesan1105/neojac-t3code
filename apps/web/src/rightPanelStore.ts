@@ -24,6 +24,7 @@ const RIGHT_PANEL_KINDS = [
   "diff",
   "files",
   "architecture",
+  "app",
   "file",
   "preview",
   "device",
@@ -91,6 +92,7 @@ export type RightPanelSurface =
     }
   | { id: "pull-requests"; kind: "pull-requests" }
   | { id: "architecture"; kind: "architecture" }
+  | { id: "app"; kind: "app" }
   /**
    * An issue opened in the issues list's shared panel, or beside a thread. Like `pull-request`,
    * the reference lives in the id so several issues can stay open as peer tabs.
@@ -335,6 +337,8 @@ const singletonSurface = (
       return { id: "pull-requests", kind };
     case "architecture":
       return { id: "architecture", kind };
+    case "app":
+      return { id: "app", kind };
     case "device":
       return { id: "device", kind };
   }

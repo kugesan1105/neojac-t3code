@@ -1,7 +1,8 @@
 # Releasing neojac-t3code
 
 [`release-neojac.yml`](../../.github/workflows/release-neojac.yml) builds the desktop app for Windows, macOS and
-Linux (x64 and arm64 each) and publishes one GitHub release, tagged `v<version>`, in this repository. Upstream's
+Linux, x64 only, and publishes one GitHub release, tagged `v<version>`, in this repository. Apple Silicon Macs run
+the Intel build under Rosetta. arm64 builds and launch checks were left out to keep a release fast. Upstream's
 `release.yml` does not run here.
 
 ## Cut a release
@@ -14,8 +15,7 @@ the installers, the updater manifests (`latest*.yml`, blockmaps), the CLI archiv
 
 ## Runners
 
-Every job uses GitHub-hosted runners. The arm64 Linux and arm64 Windows runners are free only in public
-repositories. While this repository is private, those two jobs need a paid plan or stay queued.
+Every job uses GitHub-hosted standard runners.
 
 ## Signing
 

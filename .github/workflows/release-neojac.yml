@@ -1,6 +1,6 @@
 name: Release neojac-t3code
 
-# The fork's desktop release: Windows, macOS and Linux, x64 only, on
+# The fork's desktop release: Windows and Linux x64, macOS arm64, on
 # GitHub-hosted runners, published as one GitHub release tagged v<version>.
 # Installed apps update from this repository's releases (the desktop build
 # points electron-updater at GITHUB_REPOSITORY). Upstream's release.yml only
@@ -107,16 +107,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # x64 only, for speed. Apple Silicon Macs run the Intel build under
-          # Rosetta. x64 macOS has no Node single-executable, so no CLI archive.
-          # The Apple Speech helper needs Xcode 26, which macos-26 has.
-          - label: macOS x64
+          # One build per platform, for speed. macOS builds for Apple Silicon:
+          # on these runners an Intel build runs under Rosetta and times out
+          # warming its startup cache. Intel Macs get no build for now.
+          - label: macOS arm64
             runner: macos-26
             platform: mac
             target: dmg
-            arch: x64
-            rust_target: x86_64-apple-darwin
-            resource_key: darwin-x64
+            arch: arm64
+            rust_target: aarch64-apple-darwin
+            resource_key: darwin-arm64
             cli_archive: false
             verify_runner: ""
           - label: Linux x64
@@ -193,14 +193,13 @@ jobs:
           sha256sum "${files[@]}" > SHA256SUMS
           cat SHA256SUMS
 
-      # The build jobs suffix per-arch manifests for an arm64 merge. With x64
-      # alone, each becomes the feed name electron-updater reads.
+      # The Windows job suffixes its manifest for an arm64 merge. With one
+      # arch, it becomes the feed name electron-updater reads.
       - name: Name desktop updater manifests
         shell: bash
         run: |
           set -euo pipefail
           cd release-assets
-          mv latest-mac-x64.yml latest-mac.yml
           mv latest-win-x64.yml latest.yml
 
       - name: Write release notes
@@ -215,7 +214,7 @@ jobs:
           | System | File |
           | --- | --- |
           | Windows | \`neojac-t3code-$VERSION-x64.exe\` |
-          | macOS | \`neojac-t3code-$VERSION-x64.dmg\` (Apple Silicon runs it under Rosetta) |
+          | macOS | \`neojac-t3code-$VERSION-arm64.dmg\` (Apple Silicon) |
           | Linux | the x86_64 \`.deb\` or \`.AppImage\` |
 
           Check a download against \`SHA256SUMS\`.

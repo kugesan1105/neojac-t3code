@@ -109,8 +109,9 @@ jobs:
         include:
           # x64 only, for speed. Apple Silicon Macs run the Intel build under
           # Rosetta. x64 macOS has no Node single-executable, so no CLI archive.
+          # The Apple Speech helper needs Xcode 26, which macos-26 has.
           - label: macOS x64
-            runner: macos-15
+            runner: macos-26
             platform: mac
             target: dmg
             arch: x64
